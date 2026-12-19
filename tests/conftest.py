@@ -13,6 +13,14 @@ import pytest
 from src import seal_collection as sc
 
 
+@pytest.fixture(scope="session")
+def analysis_build():
+    """Rebuild the gitignored analysis tables that the venue builders read."""
+    from scripts import reproduce
+
+    reproduce.reproduce(sc.ROOT / "build", analysis_only=True)
+
+
 @pytest.fixture(autouse=True)
 def isolate_seal_build_outputs(tmp_path, monkeypatch):
     build_dir = tmp_path / "build" / "seal"

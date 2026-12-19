@@ -2,14 +2,28 @@
 from __future__ import annotations
 
 import json
+import shutil
 from pathlib import Path
 
 import fitz
 import pytest
 
+from scripts.prepare_live_paper import resolve_tectonic
+
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "build" / "venues" / "agentverify"
 PAPER = ROOT / "paper" / "venues" / "agentverify"
+needs_tectonic = pytest.mark.skipif(resolve_tectonic() is None, reason="tectonic unavailable")
+
+
+@pytest.fixture(scope="module", autouse=True)
+def venue_build(analysis_build, tmp_path_factory):
+    from scripts.prepare_seal_venues import prepare_venue
+
+    # Build from a copy so the tracked manuscript is never rewritten by a test.
+    paper = tmp_path_factory.mktemp("agentverify") / "paper"
+    shutil.copytree(PAPER, paper)
+    prepare_venue("agentverify", BUILD, paper, resolve_tectonic() is not None)
 
 
 def test_frozen_inputs_verify():
@@ -42,7 +56,6 @@ def test_generated_files_exist():
         PAPER / "generated" / "table_mutations.tex",
         PAPER / "generated" / "table_pairing.tex",
         PAPER / "generated" / "abstract.tex",
-        BUILD / "agentverify.pdf",
         BUILD / "evidence_manifest.json",
         BUILD / "claim_ledger.json",
         BUILD / "build_status.json",
@@ -84,6 +97,7 @@ def test_abstract_word_count():
     assert 150 <= words <= 250
 
 
+@needs_tectonic
 def test_pdf_page_count_and_anonymity():
     pdf_path = BUILD / "agentverify.pdf"
     assert pdf_path.is_file()
@@ -112,6 +126,7 @@ def test_claim_ledger_structure():
         assert "source" in claim
 
 
+@needs_tectonic
 def test_visual_qa_images_exist():
     qa_dir = BUILD / "qa"
     assert (qa_dir / "page_1.png").is_file()

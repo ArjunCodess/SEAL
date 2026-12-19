@@ -5,6 +5,8 @@ import unittest
 import tempfile
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "prepare_seal_admit.py"
 OUTPUT_DIR = ROOT / "build" / "venues" / "admit"
@@ -26,6 +28,7 @@ def tectonic_available() -> bool:
     return False
 
 
+@pytest.mark.usefixtures("analysis_build")
 class SealAdmitTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -33,13 +36,16 @@ class SealAdmitTests(unittest.TestCase):
         cls.addClassCleanup(cls.scratch.cleanup)
         cls.output_dir = Path(cls.scratch.name) / "build"
         cls.paper_dir = Path(cls.scratch.name) / "paper"
-        cmd = [sys.executable, str(SCRIPT), "--compile", "--output-dir", str(cls.output_dir), "--paper-dir", str(cls.paper_dir)]
+        cmd = [sys.executable, str(SCRIPT), "--output-dir", str(cls.output_dir), "--paper-dir", str(cls.paper_dir)]
+        if tectonic_available():
+            cmd.append("--compile")
         proc = subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
         if proc.returncode != 0:
             raise RuntimeError(f"prepare_seal_admit failed:\n{proc.stdout}\n{proc.stderr}")
 
     def test_output_files_exist(self):
-        self.assertTrue((self.output_dir / "admit.pdf").is_file())
+        if tectonic_available():
+            self.assertTrue((self.output_dir / "admit.pdf").is_file())
         self.assertTrue((self.paper_dir / "admit.tex").is_file())
         self.assertTrue((self.output_dir / "generated.tex").is_file())
         self.assertTrue((self.output_dir / "evidence_manifest.json").is_file())
